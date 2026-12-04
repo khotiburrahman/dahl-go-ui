@@ -1,0 +1,19 @@
+{
+  "listen_addr": "0.0.0.0:8080",
+  "upstream_url": "https://inference.dahl.global/v1/chat/completions",
+  "api_keys": [
+    "YOUR_API_KEY_1",
+    "YOUR_API_KEY_2"
+  ],
+  "models": [
+    "MiniMaxAI/MiniMax-M2.7",
+    "zai-org/GLM-5.3-Flash",
+    "deepseek-ai/DeepSeek-V4-Flash-0731"
+  ],
+  "default_model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+  "temperature": 0.7,
+  "max_tokens": 4096,
+  "connect_timeout_sec": 15,
+  "stream_idle_timeout_sec": 30,
+  "history_limit": 20
+}
