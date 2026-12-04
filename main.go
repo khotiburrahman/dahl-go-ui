@@ -13,7 +13,9 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -35,13 +37,27 @@ type Config struct {
 }
 
 var (
-	cfg      Config
-	keyIndex uint64
+	cfg        Config
+	cfgMu      sync.RWMutex
+	cfgPath    string
+	keyIndex   uint64
 )
 
+func getConfig() Config {
+	cfgMu.RLock()
+	defer cfgMu.RUnlock()
+	c := cfg
+	c.APIKeys = append([]string(nil), cfg.APIKeys...)
+	c.Models = append([]string(nil), cfg.Models...)
+	return c
+}
+
 func loadConfig(path string) {
+	cfgMu.Lock()
+	defer cfgMu.Unlock()
+
 	cfg = Config{
-		ListenAddr:           "0.0.0.0:8080",
+		ListenAddr:           "0.0.0.0:9000",
 		UpstreamURL:          "https://inference.dahl.global/v1/chat/completions",
 		APIKeys:              []string{"YOUR_API_KEY"},
 		Models:               []string{"MiniMaxAI/MiniMax-M2.7", "zai-org/GLM-5.3-Flash", "deepseek-ai/DeepSeek-V4-Flash-0731"},
@@ -55,49 +71,93 @@ func loadConfig(path string) {
 
 	data, err := os.ReadFile(path)
 	if err != nil {
-		log.Printf("Peringatan: gagal membaca %s (%v), menggunakan konfigurasi default.", path, err)
+		log.Printf("Peringatan: gagal membaca %s (%v), menggunakan default.", path, err)
 		return
 	}
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		log.Fatalf("Gagal parsing JSON konfigurasi: %v", err)
+		log.Printf("Peringatan: gagal parsing JSON %s (%v).", path, err)
 	}
 }
 
-func nextKeyIndex() int {
-	if len(cfg.APIKeys) == 0 {
+func saveConfigToFile(newCfg Config) error {
+	cfgMu.Lock()
+	defer cfgMu.Unlock()
+
+	if newCfg.ListenAddr == "" {
+		newCfg.ListenAddr = cfg.ListenAddr
+	}
+	if newCfg.UpstreamURL == "" {
+		newCfg.UpstreamURL = "https://inference.dahl.global/v1/chat/completions"
+	}
+	if newCfg.ConnectTimeoutSec <= 0 {
+		newCfg.ConnectTimeoutSec = 15
+	}
+	if newCfg.StreamIdleTimeoutSec <= 0 {
+		newCfg.StreamIdleTimeoutSec = 30
+	}
+	if newCfg.HistoryLimit <= 0 {
+		newCfg.HistoryLimit = 20
+	}
+	if newCfg.MaxTokens <= 0 {
+		newCfg.MaxTokens = 4096
+	}
+
+	cfg = newCfg
+
+	if err := os.MkdirAll(filepath.Dir(cfgPath), 0755); err != nil {
+		return err
+	}
+	out, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(cfgPath, out, 0600)
+}
+
+func nextKeyIndex(total int) int {
+	if total <= 0 {
 		return 0
 	}
-	return int(atomic.AddUint64(&keyIndex, 1)-1) % len(cfg.APIKeys)
+	return int(atomic.AddUint64(&keyIndex, 1)-1) % total
 }
 
-func buildHTTPClient() *http.Client {
+func buildHTTPClient(connectTimeoutSec int) *http.Client {
+	timeout := time.Duration(connectTimeoutSec) * time.Second
 	dialer := &net.Dialer{
-		Timeout:   time.Duration(cfg.ConnectTimeoutSec) * time.Second,
+		Timeout:   timeout,
 		KeepAlive: 30 * time.Second,
 	}
 	return &http.Client{
 		Transport: &http.Transport{
 			DialContext:           dialer.DialContext,
-			TLSHandshakeTimeout:   time.Duration(cfg.ConnectTimeoutSec) * time.Second,
-			ResponseHeaderTimeout: time.Duration(cfg.ConnectTimeoutSec) * time.Second,
+			TLSHandshakeTimeout:   timeout,
+			ResponseHeaderTimeout: timeout,
 		},
 	}
 }
 
 func doUpstreamWithFailover(ctx context.Context, payload map[string]interface{}) (*http.Response, error) {
-	if len(cfg.APIKeys) == 0 {
-		return nil, fmt.Errorf("tidak ada api_keys yang dikonfigurasi")
+	c := getConfig()
+	var validKeys []string
+	for _, k := range c.APIKeys {
+		k = strings.TrimSpace(k)
+		if k != "" {
+			validKeys = append(validKeys, k)
+		}
+	}
+	if len(validKeys) == 0 {
+		return nil, fmt.Errorf("belum ada API key yang diisi di Pengaturan")
 	}
 
-	client := buildHTTPClient()
-	startIdx := nextKeyIndex()
+	client := buildHTTPClient(c.ConnectTimeoutSec)
+	startIdx := nextKeyIndex(len(validKeys))
 	var lastErr error
 
-	for attempt := 0; attempt < len(cfg.APIKeys); attempt++ {
-		apiKey := cfg.APIKeys[(startIdx+attempt)%len(cfg.APIKeys)]
+	for attempt := 0; attempt < len(validKeys); attempt++ {
+		apiKey := validKeys[(startIdx+attempt)%len(validKeys)]
 		bodyBytes, _ := json.Marshal(payload)
 
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.UpstreamURL, bytes.NewReader(bodyBytes))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.UpstreamURL, bytes.NewReader(bodyBytes))
 		if err != nil {
 			return nil, err
 		}
@@ -110,23 +170,26 @@ func doUpstreamWithFailover(ctx context.Context, payload map[string]interface{})
 			continue
 		}
 
-		// Jika parameter thinking ditolak upstream (HTTP 400), hapus parameter tersebut dan coba ulang
-		if resp.StatusCode == http.StatusBadRequest {
+		// Fallback jika parameter thinking / reasoning_effort ditolak upstream (HTTP 400/422)
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity {
 			errBody, _ := io.ReadAll(resp.Body)
 			resp.Body.Close()
-			if _, hasThinking := payload["thinking"]; hasThinking && strings.Contains(strings.ToLower(string(errBody)), "thinking") {
+			lowerErr := strings.ToLower(string(errBody))
+			_, hasThinking := payload["thinking"]
+			_, hasReasoning := payload["reasoning_effort"]
+			if (hasThinking || hasReasoning) && (strings.Contains(lowerErr, "thinking") || strings.Contains(lowerErr, "reasoning") || strings.Contains(lowerErr, "extra_forbidden") || strings.Contains(lowerErr, "unknown")) {
 				delete(payload, "thinking")
+				delete(payload, "reasoning_effort")
 				attempt--
 				continue
 			}
-			return nil, fmt.Errorf("upstream 400: %s", string(errBody))
+			return nil, fmt.Errorf("upstream %d: %s", resp.StatusCode, string(errBody))
 		}
 
-		// Rotasi key jika terkena rate limit (429) atau auth error (401/403)
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 			errBody, _ := io.ReadAll(resp.Body)
 			resp.Body.Close()
-			lastErr = fmt.Errorf("key[%d] gagal HTTP %d: %s", (startIdx+attempt)%len(cfg.APIKeys), resp.StatusCode, string(errBody))
+			lastErr = fmt.Errorf("key[%d] HTTP %d: %s", (startIdx+attempt)%len(validKeys), resp.StatusCode, string(errBody))
 			continue
 		}
 
@@ -144,13 +207,26 @@ func doUpstreamWithFailover(ctx context.Context, payload map[string]interface{})
 
 func handleConfig(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"models":        cfg.Models,
-		"default_model": cfg.DefaultModel,
-		"history_limit": cfg.HistoryLimit,
-		"temperature":   cfg.Temperature,
-		"max_tokens":    cfg.MaxTokens,
-	})
+	if r.Method == http.MethodGet {
+		json.NewEncoder(w).Encode(getConfig())
+		return
+	}
+	if r.Method == http.MethodPost {
+		var incoming Config
+		if err := json.NewDecoder(r.Body).Decode(&incoming); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"error": "JSON tidak valid: " + err.Error()})
+			return
+		}
+		if err := saveConfigToFile(incoming); err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]string{"error": "Gagal menyimpan file config: " + err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "config": getConfig()})
+		return
+	}
+	http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 }
 
 func handleChat(w http.ResponseWriter, r *http.Request) {
@@ -165,14 +241,15 @@ func handleChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	c := getConfig()
 	if _, ok := reqData["model"]; !ok || reqData["model"] == "" {
-		reqData["model"] = cfg.DefaultModel
+		reqData["model"] = c.DefaultModel
 	}
 	if _, ok := reqData["temperature"]; !ok {
-		reqData["temperature"] = cfg.Temperature
+		reqData["temperature"] = c.Temperature
 	}
 	if _, ok := reqData["max_tokens"]; !ok {
-		reqData["max_tokens"] = cfg.MaxTokens
+		reqData["max_tokens"] = c.MaxTokens
 	}
 	reqData["stream"] = true
 
@@ -199,8 +276,7 @@ func handleChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Timer untuk memutus koneksi jika stream macet (mencegah hang 240s)
-	idleTimeout := time.Duration(cfg.StreamIdleTimeoutSec) * time.Second
+	idleTimeout := time.Duration(c.StreamIdleTimeoutSec) * time.Second
 	idleTimer := time.AfterFunc(idleTimeout, func() {
 		cancel()
 	})
@@ -239,9 +315,10 @@ func handleSummarize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	c := getConfig()
 	model := body.Model
 	if model == "" {
-		model = cfg.DefaultModel
+		model = c.DefaultModel
 	}
 
 	promptMsgs := append(body.Messages, map[string]interface{}{
@@ -274,10 +351,10 @@ func handleSummarize(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	configPath := flag.String("config", "/etc/dahl-ui/config.json", "Path ke file config.json")
+	flag.StringVar(&cfgPath, "config", "/etc/dahl-ui/config.json", "Path ke file config.json")
 	flag.Parse()
 
-	loadConfig(*configPath)
+	loadConfig(cfgPath)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -297,8 +374,9 @@ func main() {
 	mux.HandleFunc("/api/chat", handleChat)
 	mux.HandleFunc("/api/summarize", handleSummarize)
 
-	log.Printf("Dahl Go UI berjalan di http://%s (upstream: %s)", cfg.ListenAddr, cfg.UpstreamURL)
-	if err := http.ListenAndServe(cfg.ListenAddr, mux); err != nil {
+	c := getConfig()
+	log.Printf("Dahl Go UI berjalan di http://%s (upstream: %s)", c.ListenAddr, c.UpstreamURL)
+	if err := http.ListenAndServe(c.ListenAddr, mux); err != nil {
 		log.Fatal(err)
 	}
 }
