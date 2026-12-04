@@ -926,13 +926,48 @@ function renderMarkdown(raw) {
   });
 }
 
+function fallbackCopyText(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '-9999px';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, ta.value.length);
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch (_) {
+    ok = false;
+  }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function copyToClipboard(text, btn) {
+  if (!text) return;
+  const markCopied = () => {
+    if (!btn) return;
+    const prev = btn.textContent;
+    btn.textContent = 'Tersalin';
+    setTimeout(() => { btn.textContent = prev; }, 1200);
+  };
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(markCopied).catch(() => {
+      if (fallbackCopyText(text)) markCopied();
+    });
+  } else {
+    if (fallbackCopyText(text)) markCopied();
+  }
+}
+
 function copyCodeBlock(idx, btn) {
   const el = document.querySelector(`code[data-cidx="${idx}"]`);
   if (!el) return;
-  navigator.clipboard.writeText(el.textContent).then(() => {
-    btn.textContent = 'Tersalin';
-    setTimeout(() => btn.textContent = 'Salin', 1200);
-  });
+  copyToClipboard(el.textContent, btn);
 }
 
 function copyMessage(idx, btn) {
@@ -940,11 +975,9 @@ function copyMessage(idx, btn) {
   const m = chat.messages[idx];
   if (!m) return;
   const parsed = splitThinkFromContent(m.content, m.reasoning);
-  navigator.clipboard.writeText(parsed.content || m.content || '').then(() => {
-    btn.textContent = 'Tersalin';
-    setTimeout(() => btn.textContent = 'Salin', 1200);
-  });
+  copyToClipboard(parsed.content || m.content || '', btn);
 }
+
 
 function togglePin(idx) {
   const chat = getActiveChat();
