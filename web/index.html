@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeepSeek · Dahl Chat</title>
+<style>
+  :root {
+    --bg-app: #292a2d;
+    --bg-sidebar: #212327;
+    --bg-chat: #292a2d;
+    --bg-input: #40414f;
+    --bg-user: #3b4a6b;
+    --bg-code: #16171a;
+    --bg-code-hdr: #222429;
+    --bg-think: #1f2126;
+    --bg-hover: #34373e;
+    --border: #3c3f46;
+    --text-main: #f1f3f4;
+    --text-muted: #9aa0a6;
+    --accent: #4d6bfe;
+    --accent-soft: rgba(77, 107, 254, 0.16);
+    --danger: #f28b82;
+    --pin: #fdd663;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg-app);
+    color: var(--text-main);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 268px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 10px;
+    flex-shrink: 0;
+    transition: transform 0.2s ease, width 0.2s ease;
+  }
+  .sidebar.collapsed {
+    width: 0;
+    padding: 0;
+    border-right: none;
+    overflow: hidden;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px;
+  }
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: #8ab4f8;
+  }
+
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 13px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-main);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: var(--bg-hover); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+  .chat-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding-right: 2px;
+  }
+  .chat-item {
+    padding: 9px 10px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--text-muted);
+  }
+  .chat-item:hover { background: var(--bg-hover); color: var(--text-main); }
+  .chat-item.active { background: #30343c; color: var(--text-main); font-weight: 500; }
+  .chat-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .del-btn {
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px;
+  }
+  .del-btn:hover { color: var(--danger); }
+
+  /* Main Area */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--bg-chat);
+  }
+  .topbar {
+    height: 54px;
+    border-bottom: 1px solid var(--border);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--bg-chat);
+  }
+  .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  select, textarea {
+    background: var(--bg-input);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-family: inherit;
+    outline: none;
+  }
+  select {
+    padding: 6px 10px;
+    font-size: 12.5px;
+    max-width: 240px;
+  }
+
+  .pill-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s;
+  }
+  .pill-toggle.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: #a8c7fa;
+  }
+  .pill-toggle input { display: none; }
+
+  /* Messages */
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .messages-inner {
+    max-width: 780px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .empty-state {
+    margin: auto;
+    text-align: center;
+    max-width: 460px;
+    padding: 32px 16px;
+    color: var(--text-muted);
+  }
+  .empty-state h2 {
+    color: var(--text-main);
+    font-size: 22px;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .empty-state p { font-size: 14px; line-height: 1.5; }
+
+  .msg-row { display: flex; flex-direction: column; gap: 6px; }
+  .msg-row.user { align-items: flex-end; }
+  .msg-row.assistant { align-items: flex-start; }
+
+  .user-bubble {
+    background: var(--bg-user);
+    color: var(--text-main);
+    padding: 11px 16px;
+    border-radius: 18px 18px 4px 18px;
+    max-width: min(82%, 620px);
+    font-size: 14.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .assistant-wrap { width: 100%; max-width: 780px; }
+
+  /* Thinking block (DeepSeek style) */
+  details.think-box {
+    background: var(--bg-think);
+    border: 1px solid #2e3138;
+    border-left: 3px solid #8ab4f8;
+    border-radius: 10px;
+    padding: 9px 13px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #bdc1c6;
+  }
+  details.think-box summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #a8c7fa;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .think-body {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #2c2f36;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.5;
+    color: #9aa0a6;
+  }
+
+  /* Markdown content */
+  .md-content {
+    font-size: 15px;
+    line-height: 1.68;
+    color: var(--text-main);
+    word-break: break-word;
+  }
+  .md-content p { margin-bottom: 10px; }
+  .md-content p:last-child { margin-bottom: 0; }
+  .md-content h1, .md-content h2, .md-content h3 {
+    margin: 14px 0 6px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .md-content ul, .md-content ol { padding-left: 22px; margin: 6px 0 10px; }
+  .md-content li { margin-bottom: 4px; }
+  .md-content code.inline-code {
+    background: rgba(255,255,255,0.08);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    color: #f6ad55;
+  }
+
+  .code-block {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 10px 0;
+    overflow: hidden;
+  }
+  .code-header {
+    background: var(--bg-code-hdr);
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .code-block pre {
+    padding: 12px;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #e6edf3;
+  }
+
+  /* Action bar under messages */
+  .msg-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    opacity: 0.78;
+  }
+  .msg-actions:hover { opacity: 1; }
+  .act-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .act-btn:hover { background: var(--bg-hover); color: var(--text-main); border-color: var(--border); }
+  .act-btn.active { color: var(--pin); }
+
+  /* Composer */
+  .composer-wrap {
+    padding: 10px 18px 18px;
+    background: var(--bg-chat);
+  }
+  .composer-box {
+    max-width: 780px;
+    margin: 0 auto;
+    background: var(--bg-input);
+    border: 1px solid #525660;
+    border-radius: 18px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .composer-box:focus-within { border-color: var(--accent); }
+  .composer-box textarea {
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    resize: none;
+    min-height: 24px;
+    max-height: 180px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    width: 100%;
+  }
+  .composer-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .composer-hint { font-size: 11.5px; color: var(--text-muted); }
+  .send-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .send-btn.stop { background: #d9534f; }
+
+  /* Modal */
+  .modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    padding: 16px;
+  }
+  .modal {
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 540px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal label { font-size: 12.5px; font-weight: 600; color: #bdc1c6; }
+  .modal textarea { width: 100%; height: 105px; padding: 10px; font-size: 13px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+  @media (max-width: 768px) {
+    .sidebar {
+      position: fixed;
+      top: 0; bottom: 0; left: 0;
+      z-index: 40;
+      transform: translateX(-100%);
+      width: 268px !important;
+      padding: 12px !important;
+    }
+    .sidebar.mobile-open { transform: translateX(0); }
+    .composer-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="brand-row">
+    <div class="brand-title">
+      <span>Dahl Chat</span>
+      <span class="brand-badge">ARM64</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="toggleSidebar()" title="Sembunyikan">✕</button>
+  </div>
+  <button class="btn" onclick="newChat()">+ Percakapan Baru</button>
+  <button class="btn btn-ghost btn-sm" onclick="openMemoryModal()">Memori & Ringkasan</button>
+  <div class="chat-list" id="chatList"></div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="btn btn-ghost btn-sm" id="menuBtn" onclick="toggleSidebar()" title="Menu">☰</button>
+      <select id="modelSelect" title="Pilih Model"></select>
+      <label class="pill-toggle" id="thinkPill">
+        <input type="checkbox" id="thinkingToggle" onchange="updateThinkPill()">
+        <span>DeepThink</span>
+      </label>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-ghost btn-sm" onclick="summarizeCurrentChat()">Ringkas</button>
+      <button class="btn btn-ghost btn-sm" onclick="openMemoryModal()">Memori</button>
+    </div>
+  </header>
+
+  <div class="messages" id="messagesContainer" onscroll="handleScroll()">
+    <div class="messages-inner" id="messages"></div>
+  </div>
+
+  <div class="composer-wrap">
+    <div class="composer-box">
+      <textarea id="promptInput" placeholder="Kirim pesan ke DeepSeek / Dahl..." rows="1"></textarea>
+      <div class="composer-footer">
+        <span class="composer-hint">Enter untuk kirim · Shift+Enter baris baru</span>
+        <button class="send-btn" id="sendBtn" onclick="handleSendOrStop()" title="Kirim">➤</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Memory & Summary -->
+<div class="modal-bg" id="memoryModal">
+  <div class="modal">
+    <h3 style="font-size:16px">Konteks & Memori</h3>
+    <label for="globalMemoryInput">Global Memory (selalu dikirim ke semua percakapan)</label>
+    <textarea id="globalMemoryInput" placeholder="Contoh: Jawab ringkas, teknis, dan langsung ke inti."></textarea>
+    <label for="rollingSummaryInput">Rolling Summary (ringkasan sesi chat aktif)</label>
+    <textarea id="rollingSummaryInput" placeholder="Ringkasan poin penting dari percakapan ini..."></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" onclick="closeMemoryModal()">Batal</button>
+      <button class="btn btn-sm" onclick="saveMemoryModal()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'dahl_deepseek_ui_v2';
+let appConfig = { models: [], default_model: '', history_limit: 20 };
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{"chats":[],"activeId":null,"globalMemory":""}');
+let abortController = null;
+let autoScroll = true;
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  if (window.innerWidth <= 768) {
+    sb.classList.toggle('mobile-open');
+  } else {
+    sb.classList.toggle('collapsed');
+  }
+}
+
+function updateThinkPill() {
+  const checked = document.getElementById('thinkingToggle').checked;
+  document.getElementById('thinkPill').classList.toggle('active', checked);
+}
+
+function handleScroll() {
+  const el = document.getElementById('messagesContainer');
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+  autoScroll = nearBottom;
+}
+
+function scrollToBottom(force = false) {
+  if (!force && !autoScroll) return;
+  const el = document.getElementById('messagesContainer');
+  el.scrollTop = el.scrollHeight;
+}
+
+function getActiveChat() {
+  let chat = state.chats.find(c => c.id === state.activeId);
+  if (!chat) {
+    chat = { id: Date.now().toString(), title: 'Percakapan Baru', messages: [], summary: '' };
+    state.chats.unshift(chat);
+    state.activeId = chat.id;
+    saveState();
+  }
+  return chat;
+}
+
+function newChat() {
+  if (abortController) abortController.abort();
+  const chat = { id: Date.now().toString(), title: 'Percakapan Baru', messages: [], summary: '' };
+  state.chats.unshift(chat);
+  state.activeId = chat.id;
+  autoScroll = true;
+  saveState();
+  renderSidebar();
+  renderMessages();
+  if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('mobile-open');
+}
+
+function deleteChat(id, e) {
+  e.stopPropagation();
+  state.chats = state.chats.filter(c => c.id !== id);
+  if (state.activeId === id) {
+    state.activeId = state.chats[0] ? state.chats[0].id : null;
+  }
+  saveState();
+  renderSidebar();
+  renderMessages();
+}
+
+function switchChat(id) {
+  if (abortController) abortController.abort();
+  state.activeId = id;
+  autoScroll = true;
+  saveState();
+  renderSidebar();
+  renderMessages();
+  if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('mobile-open');
+}
+
+function escapeHTML(str) {
+  return (str || '').replace(/[&<>'"]/g, tag => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+  }[tag]));
+}
+
+function renderMarkdown(raw) {
+  if (!raw) return '';
+  const codeBlocks = [];
+  let text = raw.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push({ lang: lang || 'code', code: code.replace(/\n$/, '') });
+    return `@@CODEBLOCK_${idx}@@`;
+  });
+
+  text = escapeHTML(text);
+  text = text.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  text = text.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+  text = text.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+  text = text.replace(/^\s*[-*] (.+)$/gm, '<li>$1</li>');
+  text = text.replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`);
+
+  const paragraphs = text.split(/\n{2,}/).map(block => {
+    const trimmed = block.trim();
+    if (!trimmed) return '';
+    if (/^@@CODEBLOCK_\d+@@$/.test(trimmed)) return trimmed;
+    if (/^<(h1|h2|h3|ul|ol)/.test(trimmed)) return trimmed;
+    return `<p>${trimmed.replace(/\n/g, '<br>')}</p>`;
+  }).join('');
+
+  return paragraphs.replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => {
+    const b = codeBlocks[Number(idx)];
+    return `
+      <div class="code-block">
+        <div class="code-header">
+          <span>${escapeHTML(b.lang)}</span>
+          <button class="act-btn" onclick="copyTextByIndex(${idx}, this)">Salin</button>
+        </div>
+        <pre><code data-code-idx="${idx}">${escapeHTML(b.code)}</code></pre>
+      </div>`;
+  });
+}
+
+window._lastCodeMap = [];
+function copyTextByIndex(idx, btn) {
+  const el = document.querySelector(`code[data-code-idx="${idx}"]`);
+  if (!el) return;
+  navigator.clipboard.writeText(el.textContent).then(() => {
+    const prev = btn.textContent;
+    btn.textContent = 'Tersalin';
+    setTimeout(() => btn.textContent = prev, 1200);
+  });
+}
+
+function copyMessage(idx, btn) {
+  const chat = getActiveChat();
+  const m = chat.messages[idx];
+  if (!m) return;
+  navigator.clipboard.writeText(m.content || '').then(() => {
+    const prev = btn.textContent;
+    btn.textContent = 'Tersalin';
+    setTimeout(() => btn.textContent = prev, 1200);
+  });
+}
+
+function togglePin(idx) {
+  const chat = getActiveChat();
+  chat.messages[idx].pinned = !chat.messages[idx].pinned;
+  saveState();
+  renderMessages();
+}
+
+function editAndResend(idx) {
+  if (abortController) return;
+  const chat = getActiveChat();
+  const target = chat.messages[idx];
+  if (!target || target.role !== 'user') return;
+  chat.messages = chat.messages.slice(0, idx);
+  saveState();
+  renderMessages();
+  const input = document.getElementById('promptInput');
+  input.value = target.content;
+  autoResizeInput();
+  input.focus();
+}
+
+function regenerateAt(assistantIdx) {
+  if (abortController) return;
+  const chat = getActiveChat();
+  let userIdx = assistantIdx - 1;
+  while (userIdx >= 0 && chat.messages[userIdx].role !== 'user') userIdx--;
+  if (userIdx < 0) return;
+  const promptText = chat.messages[userIdx].content;
+  chat.messages = chat.messages.slice(0, userIdx + 1);
+  saveState();
+  renderMessages();
+  runCompletion(promptText);
+}
+
+function renderSidebar() {
+  const list = document.getElementById('chatList');
+  list.innerHTML = '';
+  state.chats.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'chat-item' + (c.id === state.activeId ? ' active' : '');
+    div.onclick = () => switchChat(c.id);
+    div.innerHTML = `
+      <span class="chat-title">${escapeHTML(c.title)}</span>
+      <button class="del-btn" onclick="deleteChat('${c.id}', event)" title="Hapus">×</button>`;
+    list.appendChild(div);
+  });
+}
+
+function renderMessages() {
+  const chat = getActiveChat();
+  const box = document.getElementById('messages');
+
+  if (!chat.messages.length) {
+    box.innerHTML = `
+      <div class="empty-state">
+        <h2>Ada yang bisa dibantu?</h2>
+        <p>Pilih model di atas, aktifkan DeepThink jika perlu penalaran mendalam, lalu mulai percakapan.</p>
+      </div>`;
+    return;
+  }
+
+  let html = '';
+  chat.messages.forEach((m, idx) => {
+    if (m.role === 'user') {
+      html += `
+        <div class="msg-row user">
+          <div class="user-bubble">${escapeHTML(m.content)}</div>
+          <div class="msg-actions">
+            <button class="act-btn" onclick="copyMessage(${idx}, this)">Salin</button>
+            <button class="act-btn" onclick="editAndResend(${idx})">Edit</button>
+            <button class="act-btn ${m.pinned ? 'active' : ''}" onclick="togglePin(${idx})">${m.pinned ? '★ Pinned' : '☆ Pin'}</button>
+          </div>
+        </div>`;
+    } else {
+      const hasThink = Boolean(m.reasoning && m.reasoning.trim().length > 0);
+      const thinkLabel = m.streaming && !m.content ? 'Sedang berpikir...' : (m.thinkSec ? `Proses berpikir (${m.thinkSec}s)` : 'Proses berpikir');
+      const thinkHtml = hasThink ? `
+        <details class="think-box" ${m.streaming ? 'open' : ''}>
+          <summary><span>${thinkLabel}</span><span>▾</span></summary>
+          <div class="think-body">${escapeHTML(m.reasoning)}</div>
+        </details>` : '';
+
+      html += `
+        <div class="msg-row assistant">
+          <div class="assistant-wrap">
+            ${thinkHtml}
+            <div class="md-content">${renderMarkdown(m.content || (m.streaming && !hasThink ? '...' : ''))}</div>
+            ${!m.streaming ? `
+              <div class="msg-actions">
+                <button class="act-btn" onclick="copyMessage(${idx}, this)">Salin</button>
+                <button class="act-btn" onclick="regenerateAt(${idx})">Ulangi</button>
+                <button class="act-btn ${m.pinned ? 'active' : ''}" onclick="togglePin(${idx})">${m.pinned ? '★ Pinned' : '☆ Pin'}</button>
+              </div>` : ''}
+          </div>
+        </div>`;
+    }
+  });
+
+  box.innerHTML = html;
+  scrollToBottom(false);
+}
+
+function buildPayloadMessages(chat) {
+  const payload = [];
+  const sysParts = [];
+  if (state.globalMemory && state.globalMemory.trim()) {
+    sysParts.push("Global Memory:\n" + state.globalMemory.trim());
+  }
+  if (chat.summary && chat.summary.trim()) {
+    sysParts.push("Ringkasan Percakapan Sebelumnya:\n" + chat.summary.trim());
+  }
+  const pinned = chat.messages.filter(m => m.pinned && m.content);
+  if (pinned.length) {
+    sysParts.push("Pesan Penting (Pinned):\n" + pinned.map(m => `[${m.role}]: ${m.content}`).join("\n"));
+  }
+  if (sysParts.length) {
+    payload.push({ role: 'system', content: sysParts.join("\n\n") });
+  }
+
+  const limit = appConfig.history_limit || 20;
+  const recent = chat.messages.filter(m => !m.streaming && m.content).slice(-limit);
+  recent.forEach(m => payload.push({ role: m.role, content: m.content }));
+  return payload;
+}
+
+function handleSendOrStop() {
+  if (abortController) {
+    abortController.abort();
+    return;
+  }
+  const input = document.getElementById('promptInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  autoResizeInput();
+  autoScroll = true;
+  runCompletion(text);
+}
+
+async function runCompletion(userText) {
+  const chat = getActiveChat();
+  if (!chat.messages.some(m => m.role === 'user')) {
+    chat.title = userText.replace(/\s+/g, ' ').slice(0, 36);
+    renderSidebar();
+  }
+
+  chat.messages.push({ role: 'user', content: userText, pinned: false });
+  const assistantMsg = {
+    role: 'assistant',
+    content: '',
+    reasoning: '',
+    thinkSec: 0,
+    pinned: false,
+    streaming: true
+  };
+  chat.messages.push(assistantMsg);
+  saveState();
+  renderMessages();
+  scrollToBottom(true);
+
+  const model = document.getElementById('modelSelect').value;
+  const useThinking = document.getElementById('thinkingToggle').checked;
+  const reqBody = {
+    model,
+    messages: buildPayloadMessages(chat)
+  };
+  if (useThinking) {
+    reqBody.thinking = { type: "enabled", budget_tokens: 2048 };
+  }
+
+  const sendBtn = document.getElementById('sendBtn');
+  sendBtn.textContent = '■';
+  sendBtn.classList.add('stop');
+  abortController = new AbortController();
+
+  const startTime = Date.now();
+  let thinkDoneAt = null;
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reqBody),
+      signal: abortController.signal
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      assistantMsg.content = `Error: ${errText}`;
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const dataStr = line.slice(6).trim();
+        if (!dataStr || dataStr === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(dataStr);
+          if (parsed.error) {
+            assistantMsg.content += `\n[Error: ${parsed.error}]`;
+          } else if (parsed.choices && parsed.choices[0]?.delta) {
+            const delta = parsed.choices[0].delta;
+            if (delta.reasoning_content) {
+              assistantMsg.reasoning += delta.reasoning_content;
+            }
+            if (delta.content) {
+              if (!thinkDoneAt && assistantMsg.reasoning) {
+                thinkDoneAt = Date.now();
+                assistantMsg.thinkSec = Math.max(1, Math.round((thinkDoneAt - startTime) / 1000));
+              }
+              assistantMsg.content += delta.content;
+            }
+          }
+          renderMessages();
+        } catch (_) {}
+      }
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      assistantMsg.content += `\n[Koneksi terputus: ${err.message}]`;
+    }
+  } finally {
+    assistantMsg.streaming = false;
+    if (!assistantMsg.thinkSec && assistantMsg.reasoning) {
+      assistantMsg.thinkSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+    }
+    abortController = null;
+    sendBtn.textContent = '➤';
+    sendBtn.classList.remove('stop');
+    saveState();
+    renderMessages();
+  }
+}
+
+async function summarizeCurrentChat() {
+  const chat = getActiveChat();
+  const validMsgs = chat.messages.filter(m => m.content && !m.streaming);
+  if (validMsgs.length < 2) return alert('Belum cukup pesan untuk diringkas.');
+  const model = document.getElementById('modelSelect').value;
+  try {
+    const res = await fetch('/api/summarize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        messages: validMsgs.map(m => ({ role: m.role, content: m.content }))
+      })
+    });
+    const data = await res.json();
+    if (data.choices && data.choices[0]?.message?.content) {
+      chat.summary = data.choices[0].message.content;
+      saveState();
+      alert('Rolling summary diperbarui.');
+    } else {
+      alert('Gagal meringkas: ' + JSON.stringify(data));
+    }
+  } catch (e) {
+    alert('Error: ' + e.message);
+  }
+}
+
+function openMemoryModal() {
+  const chat = getActiveChat();
+  document.getElementById('globalMemoryInput').value = state.globalMemory || '';
+  document.getElementById('rollingSummaryInput').value = chat.summary || '';
+  document.getElementById('memoryModal').style.display = 'flex';
+}
+
+function closeMemoryModal() {
+  document.getElementById('memoryModal').style.display = 'none';
+}
+
+function saveMemoryModal() {
+  const chat = getActiveChat();
+  state.globalMemory = document.getElementById('globalMemoryInput').value;
+  chat.summary = document.getElementById('rollingSummaryInput').value;
+  saveState();
+  closeMemoryModal();
+}
+
+function autoResizeInput() {
+  const ta = document.getElementById('promptInput');
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 180) + 'px';
+}
+
+const promptInputEl = document.getElementById('promptInput');
+promptInputEl.addEventListener('input', autoResizeInput);
+promptInputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    handleSendOrStop();
+  }
+});
+
+(async function init() {
+  try {
+    const res = await fetch('/api/config');
+    appConfig = await res.json();
+  } catch (_) {}
+  const sel = document.getElementById('modelSelect');
+  const models = appConfig.models?.length ? appConfig.models : ['deepseek-ai/DeepSeek-V4-Flash-0731'];
+  models.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m;
+    opt.textContent = m;
+    if (m === appConfig.default_model) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  getActiveChat();
+  renderSidebar();
+  renderMessages();
+})();
+</script>
+</body>
+</html>
