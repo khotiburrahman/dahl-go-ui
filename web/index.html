@@ -2,51 +2,73 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DeepSeek · Dahl Chat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>DeepSeek · Dahl</title>
 <style>
   :root {
-    --bg-app: #292a2d;
+    --bg-main: #292a2d;
     --bg-sidebar: #212327;
-    --bg-chat: #292a2d;
-    --bg-input: #40414f;
+    --bg-composer: #40414f;
     --bg-user: #3b4a6b;
+    --bg-think: #1f2126;
     --bg-code: #16171a;
     --bg-code-hdr: #222429;
-    --bg-think: #1f2126;
-    --bg-hover: #34373e;
-    --border: #3c3f46;
+    --bg-hover: #33363e;
+    --border: #3c3f47;
+    --border-light: #4e525d;
     --text-main: #f1f3f4;
-    --text-muted: #9aa0a6;
+    --text-sub: #9aa0a6;
     --accent: #4d6bfe;
-    --accent-soft: rgba(77, 107, 254, 0.16);
+    --accent-bg: rgba(77, 107, 254, 0.18);
+    --accent-text: #a8c7fa;
     --danger: #f28b82;
     --pin: #fdd663;
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    background: var(--bg-app);
+  html, body {
+    height: 100%;
+    height: 100dvh;
+    background: var(--bg-main);
     color: var(--text-main);
-    display: flex;
-    height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
   }
 
+  .app {
+    display: flex;
+    height: 100%;
+    height: 100dvh;
+    width: 100%;
+    position: relative;
+  }
+
+  /* Backdrop untuk mobile sidebar */
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 35;
+  }
+  .sidebar-backdrop.show { display: block; }
+
   /* Sidebar */
   .sidebar {
-    width: 268px;
+    width: 276px;
     background: var(--bg-sidebar);
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     padding: 12px;
+    padding-top: calc(12px + env(safe-area-inset-top));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
     gap: 10px;
     flex-shrink: 0;
-    transition: transform 0.2s ease, width 0.2s ease;
+    z-index: 40;
+    transition: transform 0.22s ease, width 0.22s ease;
   }
   .sidebar.collapsed {
     width: 0;
@@ -54,52 +76,39 @@
     border-right: none;
     overflow: hidden;
   }
-  .brand-row {
+
+  .sb-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 4px 6px;
+    padding: 2px 4px;
   }
-  .brand-title {
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 0.2px;
+  .sb-logo {
     display: flex;
     align-items: center;
     gap: 8px;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.2px;
   }
-  .brand-badge {
-    font-size: 10px;
-    font-weight: 600;
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: var(--accent-soft);
-    color: #8ab4f8;
-  }
+  .sb-logo svg { width: 22px; height: 22px; fill: var(--accent); }
 
-  .btn {
-    background: var(--accent);
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    padding: 9px 13px;
-    cursor: pointer;
+  .new-chat-btn {
+    width: 100%;
+    background: var(--accent-bg);
+    color: var(--accent-text);
+    border: 1px solid rgba(77, 107, 254, 0.35);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13.5px;
     font-weight: 600;
-    font-size: 13px;
-    display: inline-flex;
+    cursor: pointer;
+    display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    transition: background 0.15s, opacity 0.15s;
+    gap: 8px;
   }
-  .btn:hover { filter: brightness(1.08); }
-  .btn-ghost {
-    background: transparent;
-    color: var(--text-main);
-    border: 1px solid var(--border);
-  }
-  .btn-ghost:hover { background: var(--bg-hover); }
-  .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .new-chat-btn:active { transform: scale(0.99); }
 
   .chat-list {
     flex: 1;
@@ -107,190 +116,212 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    padding-right: 2px;
+    margin-top: 4px;
   }
   .chat-item {
-    padding: 9px 10px;
-    border-radius: 9px;
+    padding: 10px 11px;
+    border-radius: 10px;
     cursor: pointer;
-    font-size: 13px;
+    font-size: 13.5px;
+    color: var(--text-sub);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    color: var(--text-muted);
   }
   .chat-item:hover { background: var(--bg-hover); color: var(--text-main); }
-  .chat-item.active { background: #30343c; color: var(--text-main); font-weight: 500; }
+  .chat-item.active { background: #30343e; color: var(--text-main); font-weight: 500; }
   .chat-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .del-btn {
-    background: none; border: none; color: var(--text-muted);
-    cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px;
+    background: none; border: none; color: var(--text-sub);
+    font-size: 16px; padding: 2px 5px; cursor: pointer;
   }
   .del-btn:hover { color: var(--danger); }
 
-  /* Main Area */
+  .sb-footer {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sb-menu-btn {
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-main);
+    padding: 9px 10px;
+    border-radius: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    text-align: left;
+  }
+  .sb-menu-btn:hover { background: var(--bg-hover); border-color: var(--border); }
+
+  /* Main Container */
   .main {
     flex: 1;
     display: flex;
     flex-direction: column;
     min-width: 0;
-    background: var(--bg-chat);
+    height: 100%;
+    background: var(--bg-main);
   }
+
+  /* Minimal Topbar (DeepSeek Mobile & Desktop style) */
   .topbar {
-    height: 54px;
-    border-bottom: 1px solid var(--border);
-    padding: 0 14px;
+    height: 50px;
+    padding: 0 12px;
+    padding-top: env(safe-area-inset-top);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    background: var(--bg-chat);
+    gap: 8px;
+    flex-shrink: 0;
   }
-  .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-  select, textarea {
-    background: var(--bg-input);
-    color: var(--text-main);
-    border: 1px solid var(--border);
+  .icon-btn {
+    width: 36px;
+    height: 36px;
     border-radius: 10px;
-    font-family: inherit;
-    outline: none;
-  }
-  select {
-    padding: 6px 10px;
-    font-size: 12.5px;
-    max-width: 240px;
-  }
-
-  .pill-toggle {
+    border: none;
+    background: transparent;
+    color: var(--text-main);
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 500;
+    justify-content: center;
     cursor: pointer;
-    user-select: none;
-    transition: all 0.15s;
+    flex-shrink: 0;
   }
-  .pill-toggle.active {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: #a8c7fa;
-  }
-  .pill-toggle input { display: none; }
+  .icon-btn:hover { background: var(--bg-hover); }
+  .icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
 
-  /* Messages */
-  .messages {
+  .topbar-center {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Messages Area */
+  .messages-scroll {
     flex: 1;
     overflow-y: auto;
-    padding: 24px 18px 16px;
+    padding: 10px 14px 14px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
   }
   .messages-inner {
-    max-width: 780px;
+    max-width: 760px;
     width: 100%;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 18px;
+    flex: 1;
   }
 
-  .empty-state {
+  /* Welcome Center (DeepSeek style) */
+  .welcome {
     margin: auto;
     text-align: center;
-    max-width: 460px;
-    padding: 32px 16px;
-    color: var(--text-muted);
+    max-width: 420px;
+    padding: 20px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
   }
-  .empty-state h2 {
-    color: var(--text-main);
-    font-size: 22px;
-    margin-bottom: 8px;
-    font-weight: 600;
+  .welcome-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: var(--accent-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 2px;
   }
-  .empty-state p { font-size: 14px; line-height: 1.5; }
+  .welcome-icon svg { width: 28px; height: 28px; fill: var(--accent); }
+  .welcome h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.2px; }
+  .welcome p { font-size: 13.5px; color: var(--text-sub); line-height: 1.5; }
 
-  .msg-row { display: flex; flex-direction: column; gap: 6px; }
+  .msg-row { display: flex; flex-direction: column; gap: 5px; }
   .msg-row.user { align-items: flex-end; }
   .msg-row.assistant { align-items: flex-start; }
 
   .user-bubble {
     background: var(--bg-user);
     color: var(--text-main);
-    padding: 11px 16px;
+    padding: 10px 15px;
     border-radius: 18px 18px 4px 18px;
-    max-width: min(82%, 620px);
+    max-width: 86%;
     font-size: 14.5px;
     line-height: 1.55;
     white-space: pre-wrap;
     word-break: break-word;
   }
 
-  .assistant-wrap { width: 100%; max-width: 780px; }
+  .assistant-wrap { width: 100%; }
 
-  /* Thinking block (DeepSeek style) */
+  /* DeepThink Accordion */
   details.think-box {
     background: var(--bg-think);
-    border: 1px solid #2e3138;
-    border-left: 3px solid #8ab4f8;
-    border-radius: 10px;
-    padding: 9px 13px;
+    border: 1px solid #2e323b;
+    border-left: 3px solid var(--accent);
+    border-radius: 11px;
+    padding: 8px 12px;
     margin-bottom: 10px;
-    font-size: 13px;
-    color: #bdc1c6;
+    font-size: 12.5px;
   }
   details.think-box summary {
     cursor: pointer;
     font-weight: 600;
-    color: #a8c7fa;
+    color: var(--accent-text);
     list-style: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
   }
+  details.think-box summary::-webkit-details-marker { display: none; }
   .think-body {
     margin-top: 8px;
     padding-top: 8px;
-    border-top: 1px solid #2c2f36;
+    border-top: 1px solid #2c3038;
+    color: var(--text-sub);
     white-space: pre-wrap;
     word-break: break-word;
     line-height: 1.5;
-    color: #9aa0a6;
   }
 
-  /* Markdown content */
+  /* Markdown */
   .md-content {
-    font-size: 15px;
-    line-height: 1.68;
+    font-size: 14.8px;
+    line-height: 1.65;
     color: var(--text-main);
     word-break: break-word;
   }
   .md-content p { margin-bottom: 10px; }
   .md-content p:last-child { margin-bottom: 0; }
-  .md-content h1, .md-content h2, .md-content h3 {
-    margin: 14px 0 6px;
-    font-weight: 600;
-    line-height: 1.35;
-  }
-  .md-content ul, .md-content ol { padding-left: 22px; margin: 6px 0 10px; }
+  .md-content h1, .md-content h2, .md-content h3 { margin: 12px 0 6px; font-weight: 600; }
+  .md-content ul, .md-content ol { padding-left: 20px; margin: 6px 0 10px; }
   .md-content li { margin-bottom: 4px; }
   .md-content code.inline-code {
-    background: rgba(255,255,255,0.08);
-    padding: 2px 6px;
+    background: rgba(255, 255, 255, 0.09);
+    padding: 2px 5px;
     border-radius: 5px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 13px;
+    font-size: 12.8px;
     color: #f6ad55;
   }
-
   .code-block {
     background: var(--bg-code);
     border: 1px solid var(--border);
@@ -300,206 +331,444 @@
   }
   .code-header {
     background: var(--bg-code-hdr);
-    padding: 6px 12px;
+    padding: 5px 11px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 12px;
-    color: var(--text-muted);
+    font-size: 11.5px;
+    color: var(--text-sub);
     border-bottom: 1px solid var(--border);
   }
   .code-block pre {
-    padding: 12px;
+    padding: 11px;
     overflow-x: auto;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 13px;
-    line-height: 1.5;
+    font-size: 12.8px;
+    line-height: 1.48;
     color: #e6edf3;
   }
 
-  /* Action bar under messages */
   .msg-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     margin-top: 4px;
-    opacity: 0.78;
   }
-  .msg-actions:hover { opacity: 1; }
   .act-btn {
     background: transparent;
-    border: 1px solid transparent;
-    color: var(--text-muted);
+    border: none;
+    color: var(--text-sub);
     border-radius: 6px;
-    padding: 3px 8px;
+    padding: 4px 7px;
     font-size: 11.5px;
     cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
   }
-  .act-btn:hover { background: var(--bg-hover); color: var(--text-main); border-color: var(--border); }
-  .act-btn.active { color: var(--pin); }
+  .act-btn:hover { background: var(--bg-hover); color: var(--text-main); }
+  .act-btn.pinned { color: var(--pin); }
 
-  /* Composer */
-  .composer-wrap {
-    padding: 10px 18px 18px;
-    background: var(--bg-chat);
+  /* Bottom Composer (DeepSeek Mobile Card) */
+  .composer-area {
+    padding: 6px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--bg-main);
+    flex-shrink: 0;
   }
-  .composer-box {
-    max-width: 780px;
+  .composer-card {
+    max-width: 760px;
     margin: 0 auto;
-    background: var(--bg-input);
-    border: 1px solid #525660;
-    border-radius: 18px;
-    padding: 10px 12px;
+    background: var(--bg-composer);
+    border: 1px solid var(--border-light);
+    border-radius: 22px;
+    padding: 10px 12px 9px;
     display: flex;
     flex-direction: column;
     gap: 8px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
   }
-  .composer-box:focus-within { border-color: var(--accent); }
-  .composer-box textarea {
+  .composer-card:focus-within { border-color: var(--accent); }
+  .composer-card textarea {
+    width: 100%;
     background: transparent;
     border: none;
-    padding: 2px 4px;
+    outline: none;
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.45;
     resize: none;
     min-height: 24px;
-    max-height: 180px;
-    font-size: 14.5px;
-    line-height: 1.5;
-    width: 100%;
+    max-height: 140px;
+    padding: 0 4px;
   }
-  .composer-footer {
+  .composer-card textarea::placeholder { color: #9aa0a6; }
+
+  .composer-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
   }
-  .composer-hint { font-size: 11.5px; color: var(--text-muted); }
-  .send-btn {
-    width: 34px;
-    height: 34px;
+  .composer-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  /* Pill DeepThink */
+  .deepthink-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 31px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .deepthink-pill svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .deepthink-pill.active {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  /* Compact Model Selector Pill */
+  .model-pill {
+    height: 31px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-sub);
+    font-size: 11.5px;
+    outline: none;
+    max-width: 170px;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+  .model-pill option { background: #212327; color: #f1f3f4; }
+
+  .send-circle {
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     border: none;
     background: var(--accent);
     color: #fff;
-    font-weight: 700;
-    font-size: 13px;
-    cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    cursor: pointer;
     flex-shrink: 0;
   }
-  .send-btn.stop { background: #d9534f; }
+  .send-circle svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2.3; }
+  .send-circle.stop { background: #e05252; }
 
-  /* Modal */
+  /* Modal System (Settings & Memory) */
   .modal-bg {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.65);
+    background: rgba(0, 0, 0, 0.68);
+    z-index: 60;
     align-items: center;
     justify-content: center;
-    z-index: 60;
-    padding: 16px;
+    padding: 12px;
   }
-  .modal {
+  .modal-bg.open { display: flex; }
+  .modal-box {
     background: var(--bg-sidebar);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 16px;
     width: 100%;
-    max-width: 540px;
-    padding: 18px;
+    max-width: 520px;
+    max-height: 88dvh;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    overflow: hidden;
   }
-  .modal label { font-size: 12.5px; font-weight: 600; color: #bdc1c6; }
-  .modal textarea { width: 100%; height: 105px; padding: 10px; font-size: 13px; }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .modal-hdr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-hdr h3 { font-size: 15.5px; font-weight: 600; }
+  .modal-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .tab-btn {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-sub);
+    padding: 10px 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .tab-btn.active { color: var(--accent-text); border-bottom-color: var(--accent); }
+  .modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; font-weight: 600; color: #bdc1c6; }
+  .field small { font-size: 11px; color: var(--text-sub); }
+  .field input, .field textarea, .field select {
+    background: #181a1e;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 10px;
+    color: var(--text-main);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    width: 100%;
+  }
+  .field input:focus, .field textarea:focus { border-color: var(--accent); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-ftr {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 9px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-sec {
+    background: var(--bg-hover);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 13px;
+    font-size: 13px;
+    cursor: pointer;
+  }
 
   @media (max-width: 768px) {
     .sidebar {
       position: fixed;
       top: 0; bottom: 0; left: 0;
-      z-index: 40;
       transform: translateX(-100%);
-      width: 268px !important;
+      width: 276px !important;
       padding: 12px !important;
     }
     .sidebar.mobile-open { transform: translateX(0); }
-    .composer-hint { display: none; }
+    .model-pill { max-width: 145px; }
   }
 </style>
 </head>
 <body>
 
-<aside class="sidebar" id="sidebar">
-  <div class="brand-row">
-    <div class="brand-title">
-      <span>Dahl Chat</span>
-      <span class="brand-badge">ARM64</span>
-    </div>
-    <button class="btn btn-ghost btn-sm" onclick="toggleSidebar()" title="Sembunyikan">✕</button>
-  </div>
-  <button class="btn" onclick="newChat()">+ Percakapan Baru</button>
-  <button class="btn btn-ghost btn-sm" onclick="openMemoryModal()">Memori & Ringkasan</button>
-  <div class="chat-list" id="chatList"></div>
-</aside>
+<div class="app">
+  <div class="sidebar-backdrop" id="backdrop" onclick="closeMobileSidebar()"></div>
 
-<div class="main">
-  <header class="topbar">
-    <div class="topbar-left">
-      <button class="btn btn-ghost btn-sm" id="menuBtn" onclick="toggleSidebar()" title="Menu">☰</button>
-      <select id="modelSelect" title="Pilih Model"></select>
-      <label class="pill-toggle" id="thinkPill">
-        <input type="checkbox" id="thinkingToggle" onchange="updateThinkPill()">
-        <span>DeepThink</span>
-      </label>
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-header">
+      <div class="sb-logo">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.03 2 11c0 2.76 1.38 5.23 3.56 6.88-.18 1.34-.78 2.66-1.45 3.55-.22.29-.01.71.35.67 1.84-.2 3.85-.86 5.18-1.69.76.19 1.55.29 2.36.29 5.52 0 10-4.03 10-9S17.52 2 12 2z"/></svg>
+        <span>deepseek</span>
+      </div>
+      <button class="icon-btn" onclick="toggleSidebar()" title="Tutup Sidebar">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <div class="topbar-right">
-      <button class="btn btn-ghost btn-sm" onclick="summarizeCurrentChat()">Ringkas</button>
-      <button class="btn btn-ghost btn-sm" onclick="openMemoryModal()">Memori</button>
+
+    <button class="new-chat-btn" onclick="newChat()">
+      <span>+</span><span>Percakapan Baru</span>
+    </button>
+
+    <div class="chat-list" id="chatList"></div>
+
+    <div class="sb-footer">
+      <button class="sb-menu-btn" onclick="summarizeCurrentChat()">
+        <span>📝</span><span>Ringkas Konteks Sesi Ini</span>
+      </button>
+      <button class="sb-menu-btn" onclick="openSettingsModal('memory')">
+        <span>🧠</span><span>Memori & Ringkasan</span>
+      </button>
+      <button class="sb-menu-btn" onclick="openSettingsModal('server')">
+        <span>⚙️</span><span>Pengaturan API & Server</span>
+      </button>
     </div>
-  </header>
+  </aside>
 
-  <div class="messages" id="messagesContainer" onscroll="handleScroll()">
-    <div class="messages-inner" id="messages"></div>
-  </div>
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn" onclick="toggleSidebar()" title="Riwayat & Pengaturan">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h12M4 18h16"/></svg>
+      </button>
+      <div class="topbar-center" id="topbarTitle">Percakapan Baru</div>
+      <button class="icon-btn" onclick="newChat()" title="Chat Baru">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </header>
 
-  <div class="composer-wrap">
-    <div class="composer-box">
-      <textarea id="promptInput" placeholder="Kirim pesan ke DeepSeek / Dahl..." rows="1"></textarea>
-      <div class="composer-footer">
-        <span class="composer-hint">Enter untuk kirim · Shift+Enter baris baru</span>
-        <button class="send-btn" id="sendBtn" onclick="handleSendOrStop()" title="Kirim">➤</button>
+    <div class="messages-scroll" id="messagesContainer" onscroll="handleScroll()">
+      <div class="messages-inner" id="messages"></div>
+    </div>
+
+    <div class="composer-area">
+      <div class="composer-card">
+        <textarea id="promptInput" placeholder="Kirim pesan ke DeepSeek..." rows="1"></textarea>
+        <div class="composer-bar">
+          <div class="composer-pills">
+            <button type="button" class="deepthink-pill" id="deepthinkBtn" onclick="toggleDeepThink()">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+              <span>DeepThink</span>
+            </button>
+            <select class="model-pill" id="modelSelect" title="Pilih Model"></select>
+          </div>
+          <button type="button" class="send-circle" id="sendBtn" onclick="handleSendOrStop()" title="Kirim">
+            <svg id="sendIcon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
       </div>
     </div>
-  </div>
+  </main>
 </div>
 
-<!-- Modal Memory & Summary -->
-<div class="modal-bg" id="memoryModal">
-  <div class="modal">
-    <h3 style="font-size:16px">Konteks & Memori</h3>
-    <label for="globalMemoryInput">Global Memory (selalu dikirim ke semua percakapan)</label>
-    <textarea id="globalMemoryInput" placeholder="Contoh: Jawab ringkas, teknis, dan langsung ke inti."></textarea>
-    <label for="rollingSummaryInput">Rolling Summary (ringkasan sesi chat aktif)</label>
-    <textarea id="rollingSummaryInput" placeholder="Ringkasan poin penting dari percakapan ini..."></textarea>
-    <div class="modal-actions">
-      <button class="btn btn-ghost btn-sm" onclick="closeMemoryModal()">Batal</button>
-      <button class="btn btn-sm" onclick="saveMemoryModal()">Simpan</button>
+<!-- Modal Pengaturan & Memori Lengkap -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>Pengaturan</h3>
+      <button class="icon-btn" onclick="closeSettingsModal()">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-tabs">
+      <button class="tab-btn active" id="tabBtnServer" onclick="switchTab('server')">API & Server</button>
+      <button class="tab-btn" id="tabBtnMemory" onclick="switchTab('memory')">Memori & Ringkasan</button>
+      <button class="tab-btn" id="tabBtnBackup" onclick="switchTab('backup')">Backup Chat</button>
+    </div>
+
+    <!-- Tab 1: Server & API Config -->
+    <div class="modal-body" id="tabServer">
+      <div class="field">
+        <label>Endpoint URL</label>
+        <input type="text" id="cfgUpstream" placeholder="https://inference.dahl.global/v1/chat/completions">
+      </div>
+      <div class="field">
+        <label>Daftar API Keys (1 baris = 1 key, rotasi otomatis)</label>
+        <textarea id="cfgApiKeys" rows="3" placeholder="sk-key1&#10;sk-key2"></textarea>
+      </div>
+      <div class="field">
+        <label>Daftar Model (1 baris = 1 model)</label>
+        <textarea id="cfgModels" rows="3" placeholder="MiniMaxAI/MiniMax-M2.7&#10;zai-org/GLM-5.3-Flash&#10;deepseek-ai/DeepSeek-V4-Flash-0731"></textarea>
+      </div>
+      <div class="field">
+        <label>Default Model</label>
+        <input type="text" id="cfgDefaultModel" placeholder="deepseek-ai/DeepSeek-V4-Flash-0731">
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Temperature (0.0 - 1.5)</label>
+          <input type="number" step="0.1" min="0" max="2" id="cfgTemp">
+        </div>
+        <div class="field">
+          <label>Max Tokens</label>
+          <input type="number" min="256" max="65536" id="cfgMaxTokens">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Connect Timeout (detik)</label>
+          <input type="number" min="5" max="120" id="cfgConnTimeout">
+        </div>
+        <div class="field">
+          <label>Stream Idle Timeout (detik)</label>
+          <input type="number" min="10" max="300" id="cfgIdleTimeout">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Batas Riwayat Pesan (History Limit)</label>
+          <input type="number" min="2" max="100" id="cfgHistoryLimit">
+        </div>
+        <div class="field">
+          <label>Listen Address (perlu restart service)</label>
+          <input type="text" id="cfgListenAddr" placeholder="0.0.0.0:9000">
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Global Memory & Rolling Summary -->
+    <div class="modal-body" id="tabMemory" style="display:none">
+      <div class="field">
+        <label>Global Memory (Instruksi permanen untuk semua chat)</label>
+        <textarea id="globalMemoryInput" rows="4" placeholder="Contoh: Jawab ringkas dan langsung pada inti teknis. Gunakan Bahasa Indonesia."></textarea>
+      </div>
+      <div class="field">
+        <label>Rolling Summary (Ringkasan konteks chat aktif)</label>
+        <textarea id="rollingSummaryInput" rows="5" placeholder="Ringkasan poin-poin penting pada percakapan ini..."></textarea>
+      </div>
+    </div>
+
+    <!-- Tab 3: Backup / Restore LocalStorage -->
+    <div class="modal-body" id="tabBackup" style="display:none">
+      <p style="font-size:13px;color:var(--text-sub);line-height:1.5">
+        Seluruh riwayat percakapan dan Global Memory disimpan di browser perangkat ini. Anda dapat mengekspor atau memulihkannya kapan saja.
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-sec" onclick="exportChats()">Ekspor Riwayat (.json)</button>
+        <button class="btn-sec" onclick="document.getElementById('importFile').click()">Impor Riwayat (.json)</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importChats(event)">
+      </div>
+    </div>
+
+    <div class="modal-ftr">
+      <button class="btn-sec" onclick="closeSettingsModal()">Tutup</button>
+      <button class="btn-primary" id="saveModalBtn" onclick="saveSettingsModal()">Simpan Perubahan</button>
     </div>
   </div>
 </div>
 
 <script>
-const STORAGE_KEY = 'dahl_deepseek_ui_v2';
-let appConfig = { models: [], default_model: '', history_limit: 20 };
-let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{"chats":[],"activeId":null,"globalMemory":""}');
+const STORAGE_KEY = 'dahl_deepseek_mobile_v3';
+let appConfig = {
+  listen_addr: '0.0.0.0:9000',
+  upstream_url: 'https://inference.dahl.global/v1/chat/completions',
+  api_keys: [],
+  models: ['MiniMaxAI/MiniMax-M2.7', 'zai-org/GLM-5.3-Flash', 'deepseek-ai/DeepSeek-V4-Flash-0731'],
+  default_model: 'deepseek-ai/DeepSeek-V4-Flash-0731',
+  temperature: 0.7,
+  max_tokens: 4096,
+  connect_timeout_sec: 15,
+  stream_idle_timeout_sec: 30,
+  history_limit: 20
+};
+
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{"chats":[],"activeId":null,"globalMemory":"","deepThink":false}');
 let abortController = null;
 let autoScroll = true;
+let activeTab = 'server';
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -507,22 +776,34 @@ function saveState() {
 
 function toggleSidebar() {
   const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('backdrop');
   if (window.innerWidth <= 768) {
-    sb.classList.toggle('mobile-open');
+    const open = sb.classList.toggle('mobile-open');
+    bd.classList.toggle('show', open);
   } else {
     sb.classList.toggle('collapsed');
   }
 }
 
-function updateThinkPill() {
-  const checked = document.getElementById('thinkingToggle').checked;
-  document.getElementById('thinkPill').classList.toggle('active', checked);
+function closeMobileSidebar() {
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('backdrop').classList.remove('show');
+}
+
+function toggleDeepThink() {
+  state.deepThink = !state.deepThink;
+  saveState();
+  syncDeepThinkUI();
+}
+
+function syncDeepThinkUI() {
+  const btn = document.getElementById('deepthinkBtn');
+  btn.classList.toggle('active', Boolean(state.deepThink));
 }
 
 function handleScroll() {
   const el = document.getElementById('messagesContainer');
-  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
-  autoScroll = nearBottom;
+  autoScroll = (el.scrollHeight - el.scrollTop - el.clientHeight) < 85;
 }
 
 function scrollToBottom(force = false) {
@@ -551,7 +832,7 @@ function newChat() {
   saveState();
   renderSidebar();
   renderMessages();
-  if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('mobile-open');
+  closeMobileSidebar();
 }
 
 function deleteChat(id, e) {
@@ -572,13 +853,38 @@ function switchChat(id) {
   saveState();
   renderSidebar();
   renderMessages();
-  if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('mobile-open');
+  closeMobileSidebar();
 }
 
 function escapeHTML(str) {
   return (str || '').replace(/[&<>'"]/g, tag => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
   }[tag]));
+}
+
+// Memisahkan tag <think>...</think> jika model menaruh proses berpikir di dalam content
+function splitThinkFromContent(rawContent, explicitReasoning) {
+  let reasoning = explicitReasoning || '';
+  let content = rawContent || '';
+
+  const openTag = '<think>';
+  const closeTag = '</think>';
+  const startIdx = content.indexOf(openTag);
+
+  if (startIdx !== -1) {
+    const endIdx = content.indexOf(closeTag, startIdx + openTag.length);
+    if (endIdx !== -1) {
+      const extracted = content.slice(startIdx + openTag.length, endIdx).trim();
+      if (extracted) reasoning = reasoning ? (reasoning + '\n' + extracted) : extracted;
+      content = (content.slice(0, startIdx) + content.slice(endIdx + closeTag.length)).trim();
+    } else {
+      // Masih streaming di dalam blok <think>
+      const partial = content.slice(startIdx + openTag.length);
+      reasoning = reasoning ? (reasoning + '\n' + partial) : partial;
+      content = content.slice(0, startIdx).trim();
+    }
+  }
+  return { reasoning, content };
 }
 
 function renderMarkdown(raw) {
@@ -613,21 +919,19 @@ function renderMarkdown(raw) {
       <div class="code-block">
         <div class="code-header">
           <span>${escapeHTML(b.lang)}</span>
-          <button class="act-btn" onclick="copyTextByIndex(${idx}, this)">Salin</button>
+          <button class="act-btn" onclick="copyCodeBlock(${idx}, this)">Salin</button>
         </div>
-        <pre><code data-code-idx="${idx}">${escapeHTML(b.code)}</code></pre>
+        <pre><code data-cidx="${idx}">${escapeHTML(b.code)}</code></pre>
       </div>`;
   });
 }
 
-window._lastCodeMap = [];
-function copyTextByIndex(idx, btn) {
-  const el = document.querySelector(`code[data-code-idx="${idx}"]`);
+function copyCodeBlock(idx, btn) {
+  const el = document.querySelector(`code[data-cidx="${idx}"]`);
   if (!el) return;
   navigator.clipboard.writeText(el.textContent).then(() => {
-    const prev = btn.textContent;
     btn.textContent = 'Tersalin';
-    setTimeout(() => btn.textContent = prev, 1200);
+    setTimeout(() => btn.textContent = 'Salin', 1200);
   });
 }
 
@@ -635,10 +939,10 @@ function copyMessage(idx, btn) {
   const chat = getActiveChat();
   const m = chat.messages[idx];
   if (!m) return;
-  navigator.clipboard.writeText(m.content || '').then(() => {
-    const prev = btn.textContent;
+  const parsed = splitThinkFromContent(m.content, m.reasoning);
+  navigator.clipboard.writeText(parsed.content || m.content || '').then(() => {
     btn.textContent = 'Tersalin';
-    setTimeout(() => btn.textContent = prev, 1200);
+    setTimeout(() => btn.textContent = 'Salin', 1200);
   });
 }
 
@@ -685,20 +989,24 @@ function renderSidebar() {
     div.onclick = () => switchChat(c.id);
     div.innerHTML = `
       <span class="chat-title">${escapeHTML(c.title)}</span>
-      <button class="del-btn" onclick="deleteChat('${c.id}', event)" title="Hapus">×</button>`;
+      <button class="del-btn" onclick="deleteChat('${c.id}', event)">×</button>`;
     list.appendChild(div);
   });
 }
 
 function renderMessages() {
   const chat = getActiveChat();
+  document.getElementById('topbarTitle').textContent = chat.title || 'Percakapan Baru';
   const box = document.getElementById('messages');
 
   if (!chat.messages.length) {
     box.innerHTML = `
-      <div class="empty-state">
-        <h2>Ada yang bisa dibantu?</h2>
-        <p>Pilih model di atas, aktifkan DeepThink jika perlu penalaran mendalam, lalu mulai percakapan.</p>
+      <div class="welcome">
+        <div class="welcome-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.03 2 11c0 2.76 1.38 5.23 3.56 6.88-.18 1.34-.78 2.66-1.45 3.55-.22.29-.01.71.35.67 1.84-.2 3.85-.86 5.18-1.69.76.19 1.55.29 2.36.29 5.52 0 10-4.03 10-9S17.52 2 12 2z"/></svg>
+        </div>
+        <h1>Hai, ada yang bisa dibantu?</h1>
+        <p>Aktifkan <b>DeepThink</b> di bawah untuk penalaran bertahap, atau langsung ketik pertanyaan Anda.</p>
       </div>`;
     return;
   }
@@ -712,28 +1020,34 @@ function renderMessages() {
           <div class="msg-actions">
             <button class="act-btn" onclick="copyMessage(${idx}, this)">Salin</button>
             <button class="act-btn" onclick="editAndResend(${idx})">Edit</button>
-            <button class="act-btn ${m.pinned ? 'active' : ''}" onclick="togglePin(${idx})">${m.pinned ? '★ Pinned' : '☆ Pin'}</button>
+            <button class="act-btn ${m.pinned ? 'pinned' : ''}" onclick="togglePin(${idx})">${m.pinned ? '★ Pinned' : '☆ Pin'}</button>
           </div>
         </div>`;
     } else {
-      const hasThink = Boolean(m.reasoning && m.reasoning.trim().length > 0);
-      const thinkLabel = m.streaming && !m.content ? 'Sedang berpikir...' : (m.thinkSec ? `Proses berpikir (${m.thinkSec}s)` : 'Proses berpikir');
+      const parsed = splitThinkFromContent(m.content, m.reasoning);
+      const hasThink = Boolean(parsed.reasoning && parsed.reasoning.trim().length > 0);
+      const thinkTitle = (m.streaming && !parsed.content)
+        ? 'Sedang berpikir mendalam...'
+        : (m.thinkSec ? `Sudah berpikir selama ${m.thinkSec} detik` : 'Proses berpikir');
+
       const thinkHtml = hasThink ? `
         <details class="think-box" ${m.streaming ? 'open' : ''}>
-          <summary><span>${thinkLabel}</span><span>▾</span></summary>
-          <div class="think-body">${escapeHTML(m.reasoning)}</div>
+          <summary><span>${thinkTitle}</span><span>▾</span></summary>
+          <div class="think-body">${escapeHTML(parsed.reasoning)}</div>
         </details>` : '';
+
+      const bodyText = parsed.content || (m.streaming && !hasThink ? 'Sedang menyusun jawaban...' : '');
 
       html += `
         <div class="msg-row assistant">
           <div class="assistant-wrap">
             ${thinkHtml}
-            <div class="md-content">${renderMarkdown(m.content || (m.streaming && !hasThink ? '...' : ''))}</div>
+            <div class="md-content">${renderMarkdown(bodyText)}</div>
             ${!m.streaming ? `
               <div class="msg-actions">
                 <button class="act-btn" onclick="copyMessage(${idx}, this)">Salin</button>
                 <button class="act-btn" onclick="regenerateAt(${idx})">Ulangi</button>
-                <button class="act-btn ${m.pinned ? 'active' : ''}" onclick="togglePin(${idx})">${m.pinned ? '★ Pinned' : '☆ Pin'}</button>
+                <button class="act-btn ${m.pinned ? 'pinned' : ''}" onclick="togglePin(${idx})">${m.pinned ? '★ Pinned' : '☆ Pin'}</button>
               </div>` : ''}
           </div>
         </div>`;
@@ -755,7 +1069,10 @@ function buildPayloadMessages(chat) {
   }
   const pinned = chat.messages.filter(m => m.pinned && m.content);
   if (pinned.length) {
-    sysParts.push("Pesan Penting (Pinned):\n" + pinned.map(m => `[${m.role}]: ${m.content}`).join("\n"));
+    sysParts.push("Pesan Penting (Pinned):\n" + pinned.map(m => `[${m.role}]: ${splitThinkFromContent(m.content, '').content}`).join("\n"));
+  }
+  if (state.deepThink) {
+    sysParts.push("Mode DeepThink aktif: lakukan analisis langkah demi langkah secara mendalam sebelum memberikan jawaban akhir yang jelas.");
   }
   if (sysParts.length) {
     payload.push({ role: 'system', content: sysParts.join("\n\n") });
@@ -763,8 +1080,23 @@ function buildPayloadMessages(chat) {
 
   const limit = appConfig.history_limit || 20;
   const recent = chat.messages.filter(m => !m.streaming && m.content).slice(-limit);
-  recent.forEach(m => payload.push({ role: m.role, content: m.content }));
+  recent.forEach(m => {
+    const clean = m.role === 'assistant' ? splitThinkFromContent(m.content, '').content : m.content;
+    payload.push({ role: m.role, content: clean });
+  });
   return payload;
+}
+
+function setSendButtonState(isStreaming) {
+  const btn = document.getElementById('sendBtn');
+  const icon = document.getElementById('sendIcon');
+  if (isStreaming) {
+    btn.classList.add('stop');
+    icon.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>';
+  } else {
+    btn.classList.remove('stop');
+    icon.innerHTML = '<path d="M12 19V5M5 12l7-7 7 7"/>';
+  }
 }
 
 function handleSendOrStop() {
@@ -784,7 +1116,7 @@ function handleSendOrStop() {
 async function runCompletion(userText) {
   const chat = getActiveChat();
   if (!chat.messages.some(m => m.role === 'user')) {
-    chat.title = userText.replace(/\s+/g, ' ').slice(0, 36);
+    chat.title = userText.replace(/\s+/g, ' ').slice(0, 34);
     renderSidebar();
   }
 
@@ -803,18 +1135,16 @@ async function runCompletion(userText) {
   scrollToBottom(true);
 
   const model = document.getElementById('modelSelect').value;
-  const useThinking = document.getElementById('thinkingToggle').checked;
   const reqBody = {
     model,
     messages: buildPayloadMessages(chat)
   };
-  if (useThinking) {
-    reqBody.thinking = { type: "enabled", budget_tokens: 2048 };
+  if (state.deepThink) {
+    reqBody.thinking = { type: "enabled", budget_tokens: 4096 };
+    reqBody.reasoning_effort = "high";
   }
 
-  const sendBtn = document.getElementById('sendBtn');
-  sendBtn.textContent = '■';
-  sendBtn.classList.add('stop');
+  setSendButtonState(true);
   abortController = new AbortController();
 
   const startTime = Date.now();
@@ -876,18 +1206,19 @@ async function runCompletion(userText) {
     }
   } finally {
     assistantMsg.streaming = false;
-    if (!assistantMsg.thinkSec && assistantMsg.reasoning) {
+    const finalParsed = splitThinkFromContent(assistantMsg.content, assistantMsg.reasoning);
+    if (!assistantMsg.thinkSec && finalParsed.reasoning) {
       assistantMsg.thinkSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     }
     abortController = null;
-    sendBtn.textContent = '➤';
-    sendBtn.classList.remove('stop');
+    setSendButtonState(false);
     saveState();
     renderMessages();
   }
 }
 
 async function summarizeCurrentChat() {
+  closeMobileSidebar();
   const chat = getActiveChat();
   const validMsgs = chat.messages.filter(m => m.content && !m.streaming);
   if (validMsgs.length < 2) return alert('Belum cukup pesan untuk diringkas.');
@@ -898,14 +1229,14 @@ async function summarizeCurrentChat() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        messages: validMsgs.map(m => ({ role: m.role, content: m.content }))
+        messages: validMsgs.map(m => ({ role: m.role, content: splitThinkFromContent(m.content, '').content }))
       })
     });
     const data = await res.json();
     if (data.choices && data.choices[0]?.message?.content) {
       chat.summary = data.choices[0].message.content;
       saveState();
-      alert('Rolling summary diperbarui.');
+      alert('Ringkasan konteks berhasil diperbarui.');
     } else {
       alert('Gagal meringkas: ' + JSON.stringify(data));
     }
@@ -914,35 +1245,150 @@ async function summarizeCurrentChat() {
   }
 }
 
-function openMemoryModal() {
+/* Modal Pengaturan Lengkap */
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('tabServer').style.display = tab === 'server' ? 'flex' : 'none';
+  document.getElementById('tabMemory').style.display = tab === 'memory' ? 'flex' : 'none';
+  document.getElementById('tabBackup').style.display = tab === 'backup' ? 'flex' : 'none';
+
+  document.getElementById('tabBtnServer').classList.toggle('active', tab === 'server');
+  document.getElementById('tabBtnMemory').classList.toggle('active', tab === 'memory');
+  document.getElementById('tabBtnBackup').classList.toggle('active', tab === 'backup');
+
+  document.getElementById('saveModalBtn').style.display = tab === 'backup' ? 'none' : 'inline-block';
+}
+
+function openSettingsModal(tab = 'server') {
+  closeMobileSidebar();
   const chat = getActiveChat();
+
+  document.getElementById('cfgUpstream').value = appConfig.upstream_url || '';
+  document.getElementById('cfgApiKeys').value = (appConfig.api_keys || []).join('\n');
+  document.getElementById('cfgModels').value = (appConfig.models || []).join('\n');
+  document.getElementById('cfgDefaultModel').value = appConfig.default_model || '';
+  document.getElementById('cfgTemp').value = appConfig.temperature ?? 0.7;
+  document.getElementById('cfgMaxTokens').value = appConfig.max_tokens ?? 4096;
+  document.getElementById('cfgConnTimeout').value = appConfig.connect_timeout_sec ?? 15;
+  document.getElementById('cfgIdleTimeout').value = appConfig.stream_idle_timeout_sec ?? 30;
+  document.getElementById('cfgHistoryLimit').value = appConfig.history_limit ?? 20;
+  document.getElementById('cfgListenAddr').value = appConfig.listen_addr || '0.0.0.0:9000';
+
   document.getElementById('globalMemoryInput').value = state.globalMemory || '';
   document.getElementById('rollingSummaryInput').value = chat.summary || '';
-  document.getElementById('memoryModal').style.display = 'flex';
+
+  switchTab(tab);
+  document.getElementById('settingsModal').classList.add('open');
 }
 
-function closeMemoryModal() {
-  document.getElementById('memoryModal').style.display = 'none';
+function closeSettingsModal() {
+  document.getElementById('settingsModal').classList.remove('open');
 }
 
-function saveMemoryModal() {
-  const chat = getActiveChat();
-  state.globalMemory = document.getElementById('globalMemoryInput').value;
-  chat.summary = document.getElementById('rollingSummaryInput').value;
-  saveState();
-  closeMemoryModal();
+async function saveSettingsModal() {
+  if (activeTab === 'memory') {
+    const chat = getActiveChat();
+    state.globalMemory = document.getElementById('globalMemoryInput').value;
+    chat.summary = document.getElementById('rollingSummaryInput').value;
+    saveState();
+    closeSettingsModal();
+    return;
+  }
+
+  if (activeTab === 'server') {
+    const keys = document.getElementById('cfgApiKeys').value.split('\n').map(s => s.trim()).filter(Boolean);
+    const models = document.getElementById('cfgModels').value.split('\n').map(s => s.trim()).filter(Boolean);
+    const payload = {
+      listen_addr: document.getElementById('cfgListenAddr').value.trim() || '0.0.0.0:9000',
+      upstream_url: document.getElementById('cfgUpstream').value.trim(),
+      api_keys: keys,
+      models: models,
+      default_model: document.getElementById('cfgDefaultModel').value.trim() || (models[0] || ''),
+      temperature: parseFloat(document.getElementById('cfgTemp').value) || 0.7,
+      max_tokens: parseInt(document.getElementById('cfgMaxTokens').value, 10) || 4096,
+      connect_timeout_sec: parseInt(document.getElementById('cfgConnTimeout').value, 10) || 15,
+      stream_idle_timeout_sec: parseInt(document.getElementById('cfgIdleTimeout').value, 10) || 30,
+      history_limit: parseInt(document.getElementById('cfgHistoryLimit').value, 10) || 20
+    };
+
+    try {
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert('Gagal menyimpan: ' + (data.error || res.statusText));
+        return;
+      }
+      appConfig = data.config;
+      populateModelSelect();
+      closeSettingsModal();
+      alert('Pengaturan berhasil disimpan ke config.json!');
+    } catch (e) {
+      alert('Error jaringan: ' + e.message);
+    }
+  }
+}
+
+function exportChats() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'dahl-chat-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+}
+
+function importChats(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const imported = JSON.parse(reader.result);
+      if (!Array.isArray(imported.chats)) throw new Error('Format file tidak valid');
+      state = imported;
+      saveState();
+      syncDeepThinkUI();
+      renderSidebar();
+      renderMessages();
+      closeSettingsModal();
+      alert('Riwayat chat berhasil dipulihkan.');
+    } catch (err) {
+      alert('Gagal impor: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function populateModelSelect() {
+  const sel = document.getElementById('modelSelect');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  const models = appConfig.models?.length ? appConfig.models : ['deepseek-ai/DeepSeek-V4-Flash-0731'];
+  models.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m;
+    // Tampilkan nama pendek model di dropdown mobile agar rapi
+    const shortName = m.includes('/') ? m.split('/')[1] : m;
+    opt.textContent = shortName;
+    opt.title = m;
+    if (m === prev || (!prev && m === appConfig.default_model)) opt.selected = true;
+    sel.appendChild(opt);
+  });
 }
 
 function autoResizeInput() {
   const ta = document.getElementById('promptInput');
   ta.style.height = 'auto';
-  ta.style.height = Math.min(ta.scrollHeight, 180) + 'px';
+  ta.style.height = Math.min(ta.scrollHeight, 140) + 'px';
 }
 
 const promptInputEl = document.getElementById('promptInput');
 promptInputEl.addEventListener('input', autoResizeInput);
 promptInputEl.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 768) {
     e.preventDefault();
     handleSendOrStop();
   }
@@ -951,17 +1397,10 @@ promptInputEl.addEventListener('keydown', e => {
 (async function init() {
   try {
     const res = await fetch('/api/config');
-    appConfig = await res.json();
+    if (res.ok) appConfig = await res.json();
   } catch (_) {}
-  const sel = document.getElementById('modelSelect');
-  const models = appConfig.models?.length ? appConfig.models : ['deepseek-ai/DeepSeek-V4-Flash-0731'];
-  models.forEach(m => {
-    const opt = document.createElement('option');
-    opt.value = m;
-    opt.textContent = m;
-    if (m === appConfig.default_model) opt.selected = true;
-    sel.appendChild(opt);
-  });
+  populateModelSelect();
+  syncDeepThinkUI();
   getActiveChat();
   renderSidebar();
   renderMessages();
