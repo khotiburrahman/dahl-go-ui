@@ -1072,8 +1072,18 @@ function buildPayloadMessages(chat) {
     sysParts.push("Pesan Penting (Pinned):\n" + pinned.map(m => `[${m.role}]: ${splitThinkFromContent(m.content, '').content}`).join("\n"));
   }
   if (state.deepThink) {
-    sysParts.push("Mode DeepThink aktif: lakukan analisis langkah demi langkah secara mendalam sebelum memberikan jawaban akhir yang jelas.");
+    const isGLM = (document.getElementById('modelSelect').value || '').toLowerCase().includes('glm');
+    if (isGLM) {
+      sysParts.push(
+        "Mode DeepThink aktif. WAJIB tulis proses analisis dan langkah berpikir Anda di dalam blok <think> ... </think> terlebih dahulu, lalu tulis jawaban akhir di luar tag </think>."
+      );
+    } else {
+      sysParts.push(
+        "Mode DeepThink aktif: lakukan analisis langkah demi langkah secara mendalam sebelum memberikan jawaban akhir yang jelas."
+      );
+    }
   }
+
   if (sysParts.length) {
     payload.push({ role: 'system', content: sysParts.join("\n\n") });
   }
